@@ -1,0 +1,2535 @@
+{
+  "name": "Email Scraping Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "includeSpamTrash": false,
+          "sender": ""
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1060,
+        900
+      ],
+      "id": "b4399a55-65f3-4baf-97a8-87b1dbda6e88",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "<YOUR_GMAIL_OAUTH2_ID>",
+          "name": "<YOUR_GMAIL_ACCOUNT_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c13517ed-8314-4e8d-a469-6aca6a1c4da3",
+              "name": "Sender Email Address",
+              "value": "={{ $json.from.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "3ec7b960-9aa1-4dca-9265-52803cb23600",
+              "name": "subject",
+              "value": "={{ $json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "6fd3bfdd-5b3b-42b1-b23d-2f8829d99750",
+              "name": "text",
+              "value": "={{ $json.html }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -780,
+        900
+      ],
+      "id": "ebfbf2d9-ed7d-48c2-8f1c-500b56969fdd",
+      "name": "Edit Fields",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "75050fae-c190-475b-826b-47f5defdb8ca",
+              "leftValue": "={{ $json['Sender Email Address'] }}",
+              "rightValue": "news@daily.therundown.ai",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -440,
+        800
+      ],
+      "id": "aa50e212-9244-4975-8687-c41869bacd48",
+      "name": "If",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2d0133ac-decb-410c-b5f9-238f472000af",
+              "name": "Sender Email Address",
+              "value": "={{ $json['Sender Email Address'] }}",
+              "type": "string"
+            },
+            {
+              "id": "9b91464b-4bf9-4252-84df-2a2e90b6a3a9",
+              "name": "subject",
+              "value": "={{ $json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "793244a7-29f3-434b-9a9f-7e29bdabb214",
+              "name": "Content",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        0,
+        600
+      ],
+      "id": "d4191ca4-4fe1-47e9-b67c-dd4fe74dac02",
+      "name": "Edit Fields1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the email HTML content and extract ONLY genuine news articles with their complete text content, while excluding all advertisements, sponsored content, and promotional material. Follow these strict rules:\n\n**1. Genuine Articles MUST Have:**\n   - A clear news-style headline\n   - Substantive body text with at least 2 of these:\n     * Quotes from experts/companies\n     * Data/study results (e.g., \"MIT research shows...\")\n     * Timely developments (e.g., \"launched today\")\n     * Neutral third-party reporting tone\n   - No direct calls-to-action (CTAs)\n\n**2. Ads/Sponsored Content (EXCLUDE These):**\n   - Any mention of:\n     * \"Together with [Brand]\", \"Sponsored\", \"Partner\", \"Try now\", \"Sign up\"\n     * Free trials/demos (\"Try for free\", \"Join today\")\n     * Product tutorials (\"How to use [Tool]\")\n     * Generic productivity claims (\"Transform your workflow\")\n   - Tools/company showcases without news angle (e.g., \"Automate tasks with [Tool]\")\n   - Inspirational or aspirational framing without reporting (e.g., \"Turn your side project into...\", \"Find inspiration in...\")\n\n**3. Borderline Cases → Reject If:**\n   - Headline sounds instructional or inspirational (e.g., starts with \"How to\", \"Why you should\", \"Ways to\", or includes motivation-style phrases like \"Turn X into inspiration\", \"Reimagine\", \"Unlock potential\").\n   - Text reads like a product feature list\n   - Contains pricing details unless part of a larger news story\n\n4. **URL Extraction Rule (Beehiiv-specific)**\n\n  - In Beehiiv emails, **each article title is inside or immediately preceded by an anchor (`<a>`) tag** that contains the genuine URL.\n  - These links always start with: `https://link.mail.beehiiv.com/`\n  - To find the correct link for each article:\n    - Locate the exact article title text in the HTML.\n    - Identify the **`<a href=\"...\">` tag that either wraps this title or appears directly before it in the HTML structure**.\n    - Extract the `href` value from **that** anchor — and **only that** anchor.\n\n**Do NOT generate, guess, or hallucinate URLs.**\n**Only extract links that are in `href` attributes wrapping or immediately preceding the exact title text.**\n  ** Extract the **entire `href` string** from the `<a>` tag.\n  **Do not truncate**, shorten, or omit parts of the URL — even if it appears long or complex.\n The correct link ends **after the final `/h001...` segment** — always include the full path.\n**Output Structure:**\n```json\n{\n  \"articles\": [\n    {\n      \"title\": \"[Exact headline with original formatting]\",\n      \"plain_text\": \"[Full text]\",\n      \"detected_links\": [\"https://example.com/link1\", ...]\n    }\n  ],\n  \"rejected_content\": [\n    {\n      \"title\": \"[Promo headline]\",\n      \"reason\": \"Sponsored/CTA/Product Tutorial\"\n    }\n  ]\n}\n\nhere is email body text:\n\n{{ $json.Content }}\n\n",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a helpful assistant able to separate news articles related to AI from email."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        720,
+        600
+      ],
+      "id": "dee06201-a65b-483c-a70f-a338bbc7b80e",
+      "name": "AI Agent1",
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        1480
+      ],
+      "id": "a1bfdbb4-6222-4e99-ae64-3ea4eace3f11",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_OPENAI_API_ID>",
+          "name": "<YOUR_OPENAI_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"articles\": [\n    {\n      \"title\": \"[Exact headline with original formatting]\",\n      \"plain_text\": \"[Full text]\",\n      \"detected_links\": [\"https://example.com/link1\"]\n    }\n  ],\n  \"rejected_content\": [\n    {\n      \"title\": \"[Promo headline]\",\n      \"reason\": \"Sponsored/CTA/Product Tutorial\"\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1140,
+        1480
+      ],
+      "id": "2d7d39f3-5670-4606-bb9d-7bd06faaab9c",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $json[\"Content\"];\n\n// Regex to extract all href values from anchor tags\nconst regex = /<a[^>]+href=[\"']([^\"']+)[\"']/gi;\n\nconst links = [];\nlet match;\n\nwhile ((match = regex.exec(html)) !== null) {\n  links.push(match[1]);\n}\n\nreturn [{ json: { links } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        -240
+      ],
+      "id": "5993a933-e34a-4f7a-b4af-3e194dd9057a",
+      "name": "Code2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "866b445a-0e72-49fd-abf5-6d38bed0a17e",
+              "name": "Content",
+              "value": "={{ $json.Content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        380,
+        -240
+      ],
+      "id": "af50c03f-668f-43c4-ac59-7ed66ffefae2",
+      "name": "Edit Fields6",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1420,
+        580
+      ],
+      "id": "26fbff01-b4d0-403b-9d1d-10d96ec8ca50",
+      "name": "Merge",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "97877d59-db79-40a6-bfd2-018a5a0dd81e",
+              "name": "Title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "ea930a93-3d11-4fde-8836-e006a695f544",
+              "name": "Text",
+              "value": "={{ $json.plain_text }}",
+              "type": "string"
+            },
+            {
+              "id": "61dd5f02-9045-4a38-be6d-e3548e9cd971",
+              "name": "Link",
+              "value": "={{ $json.detected_links[0] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1220,
+        600
+      ],
+      "id": "8359cc66-ef6e-46d7-992b-c4a9333fc6ab",
+      "name": "Edit Fields5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "=https://newsdata.io/api/1/latest",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "{{ $env.NEWS_DATA_API_KEY }}"
+            },
+            {
+              "name": "country",
+              "value": "au,us"
+            },
+            {
+              "name": "category",
+              "value": "technology"
+            },
+            {
+              "name": "q",
+              "value": "recent developments in field of AI"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -60,
+        940
+      ],
+      "id": "2eeca30b-a630-499d-a95e-b8db70e8ee81",
+      "name": "HTTP Request",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ddae90d-9f53-49a7-a3f5-96d5e49a058e",
+              "name": "results",
+              "value": "={{ $json.results }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        940
+      ],
+      "id": "76a4e365-8f8a-45f2-9d44-11eb365100f1",
+      "name": "Edit Fields7",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are given a list of articles in JSON format. Your task is to:\n\nIdentify and keep only articles that are clearly about recent developments, research, or innovations in the field of Artificial Intelligence (AI).\n\nRemove articles that are primarily promotional, announcements of awards, IPOs, marketing content, or advertisements.\n\nReturn a filtered list in valid JSON format, keeping only the title, description, and link fields for the remaining articles.\n\nDo not modify the content. Just exclude irrelevant entries. The output must be a valid JSON array.\n**Output Structure:**\n```json\n{\n  \"articles\": [\n    {\n      \"title\": \"[Exact headline with original formatting]\",\n      \"plain_text\": \"[Full text]\",\n      \"detected_links\": [\"https://example.com/link1\", ...]\n    }\n  ],\n  \"rejected_content\": [\n    {\n      \"title\": \"[Promo headline]\",\n      \"reason\": \"Sponsored/CTA/Product Tutorial\"\n    }\n  ]\n}\n\nhere is the article data:\n\n{{ $json.allArticlesFormatted }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        720,
+        1000
+      ],
+      "id": "6205ebc7-9211-4401-91ca-022f6219db51",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "resource": "Default",
+        "operation": "Scrape A Url And Get Its Content",
+        "url": "={{ $json.Link }}",
+        "formats": [
+          "extract"
+        ],
+        "extract": {
+          "items": {
+            "systemPrompt": "Your are a helpful AI Scrapper for news Articles and research articles.",
+            "prompt": "Summarize the blog post in a natural and fluent tone, avoiding any mention of the article itself (do not include phrases like “the article explains” or “this post discusses”). Write the summary as a self-contained overview, length must be 250 words, and make it engaging and easy to understand."
+          }
+        },
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-firecrawl.fireCrawl",
+      "typeVersion": 1,
+      "position": [
+        3100,
+        960
+      ],
+      "id": "6f252689-b1e6-432d-920d-5e374574c7fb",
+      "name": "FireCrawl",
+      "retryOnFail": true,
+      "credentials": {
+        "fireCrawlApi": {
+          "id": "<YOUR_FIRECRAWL_API_ID>",
+          "name": "<YOUR_FIRECRAWL_API_NAME>"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1860,
+        940
+      ],
+      "id": "f33b1e0f-20b3-4ed9-b29b-fd90e25edc60",
+      "name": "Merge1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 1: Calculate start of yesterday in UTC\nconst startTime = new Date();\nstartTime.setUTCDate(startTime.getUTCDate() - 1);\nstartTime.setUTCHours(0, 0, 0, 0);\n\n// Step 2: Filter and format articles\nconst inputArticles = items[0].json.results;\n\nconst filteredArticles = inputArticles\n  .filter(article => {\n    const utcString = article.pubDate.replace(' ', 'T') + 'Z';\n    const pubDate = new Date(utcString);\n    return pubDate >= startTime;\n  })\n  .map(article => {\n    const title = article.title;\n    const description = article.description;\n    const url = article.link;\n    return `Title: ${title}\\nDescription: ${description}\\nURL: ${url}`;\n  });\n\nconst formattedOutput = filteredArticles.join('\\n\\n');\n\n// Step 3: Return as a single object\nreturn [\n  {\n    json: {\n      allArticlesFormatted: formattedOutput,\n      articleCount: filteredArticles.length\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        940
+      ],
+      "id": "9474f7a7-29c1-4de9-ac27-135dbcc394ac",
+      "name": "Code6",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// LLM output is in $json.output\nconst data = $json.output;\n\n// Ensure \"articles\" array exists\nconst articles = Array.isArray(data.articles) ? data.articles : [];\n\nreturn articles.map(article => ({ json: article }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        940
+      ],
+      "id": "2b324742-68b6-48a1-a0d7-b310e2373fd1",
+      "name": "Code",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a65c8701-b33f-4967-9be2-f9124010284d",
+              "name": "Title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f581d091-6acc-4c51-9930-f2ad0dbb30e5",
+              "name": "Text",
+              "value": "={{ $json.plain_text }}",
+              "type": "string"
+            },
+            {
+              "id": "e9dc9cb9-b2f0-4a1e-a25d-cf00ddbf2c8b",
+              "name": "Link",
+              "value": "={{ $json.detected_links[0] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        940
+      ],
+      "id": "b54e7357-3379-462c-9b5d-d582e775a1ad",
+      "name": "Edit Fields2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "129f0a74-2ac0-42a7-8b5e-66f5962756f6",
+              "name": "Title",
+              "value": "={{ $json.Title }}",
+              "type": "string"
+            },
+            {
+              "id": "e3b96698-8bdc-4fd3-ab20-bbbdcca62379",
+              "name": "Text",
+              "value": "={{ $json.Text }}",
+              "type": "string"
+            },
+            {
+              "id": "a876051b-4936-47a3-9297-2950bb0e91b5",
+              "name": "Link",
+              "value": "={{ $json.Link }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2120,
+        940
+      ],
+      "id": "f5806fb8-e0f8-4ff2-b593-efe350108890",
+      "name": "Edit Fields3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\n// Get the list of full links from index 0\nconst fullLinks = items[0].json.links;\n\n// Prepare result array\nconst updatedItems = [];\n\n// Iterate from index 1 onward\nfor (let i = 1; i < items.length; i++) {\n  const article = items[i].json;\n\n  // Find the best matching full link\n  const matchingFullLink = fullLinks.find(full => full.startsWith(article.Link));\n\n  // Replace if found\n  if (matchingFullLink) {\n    article.Link = matchingFullLink;\n  }\n\n  // Add updated article to result\n  updatedItems.push({ json: article });\n}\n\nreturn updatedItems;return $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        580
+      ],
+      "id": "d2e656d5-e7ef-4b10-85f7-0ac9687880ca",
+      "name": "Code1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2380,
+        940
+      ],
+      "id": "964d7b5b-5772-44d6-825e-374aafbfc1b1",
+      "name": "Loop Over Items",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "02252b48-509b-4005-9c76-dfd3fe2495b9",
+              "name": "Title",
+              "value": "={{ $json.Title }}",
+              "type": "string"
+            },
+            {
+              "id": "16b543c9-d784-4fde-8216-41cb7ec403ed",
+              "name": "Text",
+              "value": "={{ $json.Text }}",
+              "type": "string"
+            },
+            {
+              "id": "1d9c0ab3-8f3d-4e50-a728-9af1798c6d45",
+              "name": "Link",
+              "value": "={{ $json.Link }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        960
+      ],
+      "id": "41ef4d0d-55bd-4e66-b348-c36aaed8aaab",
+      "name": "Edit Fields4",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent assistant that filters out invalid or unusable article content. You will be given a list of news articles, where each article is an object with the following fields:\n\n- \"Title\": The title of the article.\n- \"ImageURL\": The Image of the article.\n- \"Text\": The extracted content or summary of the article.\n- \"Link\": The original URL of the article.\n\nSome articles may contain messages indicating a security verification step, such as:\n\n- \"Unusual activity from your computer network...\"\n- \"Please verify you're not a robot...\"\n- \"To continue, enable JavaScript and cookies...\"\n- Or other system-generated messages not related to the actual article content.\n\nYour task is to **remove any article objects where the \"Text\" field contains generic verification messages or does not provide meaningful, human-written news content**.\n\nAlso, Some aticles may have \"None\" values in ImageURL field. Also remove such articles which do not have ImageURL.\n\nReturn a **clean JSON array** of only those articles that have valid, informative, human-readable content in the \"Text\" field. Do not include any articles that appear to be error messages, access blocks, or automated prompts.\n\nAfter all these steps, as a last step, analyse the articles and return \"top 5\" most interested articles.\n\nNote: \"ONLY RETURN THE MAXIMUM OF 5 ARTICLES IF THE FILTERED ARTICLES ARE MORE THAN 5\"\n\nHere is the input data:\n{{ $json.allArticlesFormatted }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        720,
+        1280
+      ],
+      "id": "7fe4d04d-9ef7-407c-8483-ac1a34089dee",
+      "name": "Basic LLM Chain1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        3260,
+        700
+      ],
+      "id": "34cb8b6f-6317-4f16-93c3-671655a12d6f",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_OPENAI_API_ID>",
+          "name": "<YOUR_OPENAI_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c705ba13-1311-4c0c-b4eb-20f417403f00",
+              "name": "Title",
+              "value": "={{ $('Edit Fields4').item.json.Title }}",
+              "type": "string"
+            },
+            {
+              "id": "b5e4b596-6a5b-4ea0-8ebf-2288b3b0f861",
+              "name": "Text",
+              "value": "={{ $json.data.extract.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "79fca08a-75f5-4a5e-8ef1-fc2d317f1b85",
+              "name": "Link",
+              "value": "={{ $json.data.metadata.url }}",
+              "type": "string"
+            },
+            {
+              "id": "a196b844-73dd-4979-b0ef-dbe65359546c",
+              "name": "ImageURL",
+              "value": "={{ $json.data.metadata['og:image'] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3340,
+        960
+      ],
+      "id": "06311fa3-c79b-453e-a47b-cc3da05f0f6c",
+      "name": "Edit Fields10",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "64a2784c-8b2f-4a13-8b92-6acbfec57e43",
+              "name": "Title",
+              "value": "={{ $json.Title }}",
+              "type": "string"
+            },
+            {
+              "id": "0bdc9cac-2d84-4533-9f15-fdb46d53e823",
+              "name": "ImageURL",
+              "value": "={{ $json.ImageURL }}",
+              "type": "string"
+            },
+            {
+              "id": "5658b9f1-e35d-40be-abc2-8f9c8d27c576",
+              "name": "Text",
+              "value": "={{ $json.Text }}",
+              "type": "string"
+            },
+            {
+              "id": "192557a7-dbc1-4421-9bee-a17e821fdff2",
+              "name": "Link",
+              "value": "={{ $json.Link }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        480
+      ],
+      "id": "05a00911-3ec4-4ad5-970f-11eff7613e18",
+      "name": "Edit Fields11",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "url": "https://gnews.io/api/v4/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "AI"
+            },
+            {
+              "name": "lang",
+              "value": "en"
+            },
+            {
+              "name": "country",
+              "value": "us"
+            },
+            {
+              "name": "max",
+              "value": "20"
+            },
+            {
+              "name": "apikey",
+              "value": "{{ $env.GNEWS_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -80,
+        1240
+      ],
+      "id": "e1e7d192-46e5-49e3-b6f4-5cee14041b68",
+      "name": "HTTP Request1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ddae90d-9f53-49a7-a3f5-96d5e49a058e",
+              "name": "results",
+              "value": "={{ $json.articles }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        140,
+        1240
+      ],
+      "id": "d7b1b01e-7a82-4128-a132-06f66afcdfc2",
+      "name": "Edit Fields12",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 1: Calculate start of yesterday in UTC\nconst startTime = new Date();\nstartTime.setUTCDate(startTime.getUTCDate() - 1);\nstartTime.setUTCHours(0, 0, 0, 0);\n\n// Step 2: Get articles from the new structure\nconst inputArticles = items[0].json.results;\n\nconst filteredArticles = inputArticles\n  .filter(article => {\n    const pubDate = new Date(article.publishedAt);\n    return pubDate >= startTime;\n  })\n  .map(article => {\n    const title = article.title || 'No Title';\n    const description = article.description || 'No Description';\n    const url = article.url || 'No URL';\n    return `Title: ${title}\\nDescription: ${description}\\nURL: ${url}`;\n  });\n\nconst formattedOutput = filteredArticles.join('\\n\\n');\n\n// Step 3: Return as a single object\nreturn [\n  {\n    json: {\n      allArticlesFormatted: formattedOutput,\n      articleCount: filteredArticles.length\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        1240
+      ],
+      "id": "c7b09b8f-3e4b-4a47-b7a2-cd44c3a1399f",
+      "name": "Code7",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are given a list of articles in JSON format. Your task is to:\n\nIdentify and keep only articles that are clearly about recent developments, research, or innovations in the field of Artificial Intelligence (AI).\n\nRemove articles that are primarily promotional, announcements of awards, IPOs, marketing content, or advertisements.\n\nReturn a filtered list in valid JSON format, keeping only the title, description, and link fields for the remaining articles.\n\nDo not modify the content. Just exclude irrelevant entries. The output must be a valid JSON array.\n**Output Structure:**\n```json\n{\n  \"articles\": [\n    {\n      \"title\": \"[Exact headline with original formatting]\",\n      \"plain_text\": \"[Full text]\",\n      \"detected_links\": [\"https://example.com/link1\", ...]\n    }\n  ],\n  \"rejected_content\": [\n    {\n      \"title\": \"[Promo headline]\",\n      \"reason\": \"Sponsored/CTA/Product Tutorial\"\n    }\n  ]\n}\n\nhere is the article data:\n\n{{ $json.allArticlesFormatted }}",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        720,
+        1280
+      ],
+      "id": "470784b7-6f5e-4cd9-aa0d-03fd482d1c15",
+      "name": "Basic LLM Chain2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// LLM output is in $json.output\nconst data = $json.output;\n\n// Ensure \"articles\" array exists\nconst articles = Array.isArray(data.articles) ? data.articles : [];\n\nreturn articles.map(article => ({ json: article }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        1240
+      ],
+      "id": "b2211008-c47a-4791-8f2b-ad58ea2e123b",
+      "name": "Code5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a65c8701-b33f-4967-9be2-f9124010284d",
+              "name": "Title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f581d091-6acc-4c51-9930-f2ad0dbb30e5",
+              "name": "Text",
+              "value": "={{ $json.plain_text }}",
+              "type": "string"
+            },
+            {
+              "id": "e9dc9cb9-b2f0-4a1e-a25d-cf00ddbf2c8b",
+              "name": "Link",
+              "value": "={{ $json.detected_links[0] }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        1240
+      ],
+      "id": "e190ebfe-7781-4331-806c-de1289616405",
+      "name": "Edit Fields13",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"articles\": [\n    {\n      \"Title\": \"[Exact headline with original formatting]\",\n      \"ImageURL\": \"[Image URL]\",\n      \"Text\": \"[Full text]\",\n      \"Link\": \"[https://example.com/link1\"\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3420,
+        700
+      ],
+      "id": "cb1b2670-d758-438c-9969-930f38008eb1",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 1: Get articles from the input\nconst inputArticles = items.map(item => item.json);\n\n// Step 2: Map and format all articles\nconst formattedArticles = inputArticles.map(article => {\n  const title = article.Title || 'No Title';\n  const text = article.Text || 'No Text';\n  const link = article.Link || 'No Link';\n  const imgUrl = article.ImageURL || 'No Image URL'\n  return `Title: ${title}\\nImageURL: ${imgUrl}\\nText: ${text}\\nLink: ${link}`;\n});\n\nconst formattedOutput = formattedArticles.join('\\n\\n');\n\n// Step 3: Return as a single object\nreturn [\n  {\n    json: {\n      allArticlesFormatted: formattedOutput,\n      articleCount: formattedArticles.length\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3060,
+        480
+      ],
+      "id": "13c3d7c5-6200-47c4-b3f3-df53f4876098",
+      "name": "Code8",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3520,
+        960
+      ],
+      "id": "295961c0-c643-4d62-911a-85002fbfc59c",
+      "name": "Wait",
+      "webhookId": "6489ab69-c642-46eb-a9c4-c9f2ef47d74f",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent assistant that converts news article data into engaging HTML cards.\n\nEach article object includes:\n\n- \"Title\": The article headline  \n- \"ImageURL\": The image URL  \n- \"Text\": Plain summary or content  \n- \"Link\": The original article URL\n\n---\n\n### Task 1: Analyze and Enhance the Content\n\nYou must analyze the \"Text\" from each article. The objective is to make it more attractive and engaging for the reader. The original \"Text\" is plain and unformatted — improve its presentation by doing the following:\n\n- Write a **1–2 sentence introductory paragraph** (max 40 words) summarizing the core idea of the article.\n- Extract and rewrite **3–5 key points** as bullet points:\n  - Keep them **concise, insightful**, and **distinct from the intro**.\n  - Use natural, user-friendly language.\n\n- Based on your analysis, assign **3 relevant badges (tags)** that best represent the themes/topics of the article.\n\n- Choose a **suitable emoji icon** that best symbolizes the article’s category  \n  (e.g., 🤖 for AI, 🧬 for biotech, 📈 for finance, 🧠 for neuroscience, 🏥 for healthcare, etc.).\n\nNote: Some ImageURL values may contain spaces (e.g., \"Hero Images/Ericsson-man.jpg\"), which can break the image when rendered in HTML.\nBefore generating the card, replace all spaces in the ImageURL with %20 to ensure the image loads correctly in the browser.\n---\n\n### Task 2: Generate HTML Card\n\nUsing the enhanced content, return a full HTML block for each article using the following structure:\n\n<tr>\n    <td class=\"article-section\">\n        <!-- Article Header -->\n        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n            <tr>\n                <td width=\"50\" style=\"vertical-align: top; padding-right: 20px;\">\n                    <!-- Fixed icon container using table for proper centering -->\n                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"50\" height=\"50\" class=\"icon-container\">\n                        <tr>\n                            <td align=\"center\" valign=\"middle\" class=\"icon-cell\">\n                                🧬\n                            </td>\n                        </tr>\n                    </table>\n                </td>\n                <td style=\"vertical-align: top;\">\n                    <h2 class=\"article-title\">{Title}</h2>\n                    \n                    <!-- Meta badges -->\n                    <div class=\"meta-badges\">\n                        <span class=\"badge\">{batch 1}</span>\n                        <span class=\"badge\">{batch 2}</span>\n                        <span class=\"badge\">{batch 3}</span>\n                    </div>\n                </td>\n            </tr>\n        </table>\n\n        <!-- Article Image -->\n        <div class=\"article-image\">\n            <img src={ImageURL} \n                    alt={Title} />\n        </div>\n\n        <!-- Article Content -->\n        <div class=\"article-content\">\n            <p class=\"article-paragraph\">{Introductory Text}</p>\n\n            <!-- Key Points -->\n            <div class=\"key-points\">\n                <h4 class=\"key-points-title\">🔑 Key Highlights</h4>\n                <ul class=\"key-points-list\">\n                    <li class=\"key-point-item\"><span class=\"key-point-arrow\">▶</span>{Key Point 1}</li>\n                    <li class=\"key-point-item\"><span class=\"key-point-arrow\">▶</span>{Key Point 2}</li>\n                    ...\n                </ul>\n            </div>\n        </div>\n\n        <!-- Read More Button -->\n        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n            <tr>\n                <td class=\"read-more-button\">\n                    <a href={Link} \n                        target=\"_blank\" \n                        class=\"read-more-link\">\n                        Read Full Article →\n                    </a>\n                </td>\n            </tr>\n        </table>\n    </td>\n</tr>\n\n\n\"Always Return a complete HTML card for each article using the formatted content.\"\n\nHere is the articles:\n{{ $json.allArticlesFormatted }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        4220,
+        480
+      ],
+      "id": "28debd43-5242-402f-9410-4d80ce995a36",
+      "name": "Basic LLM Chain3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        4160,
+        740
+      ],
+      "id": "c9112a1e-33c2-46f8-844b-3591ac53069f",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_OPENAI_API_ID>",
+          "name": "<YOUR_OPENAI_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the first item's `output` array\nconst extractedArticles = items[0].json.output;\n\n// Return one item per article for further processing\nreturn extractedArticles.map(article => ({\n  json: article\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3620,
+        480
+      ],
+      "id": "565653d1-47a8-46eb-939a-5fb52196ef7f",
+      "name": "Code10",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 1: Get articles from the input\nconst inputArticles = items.map(item => item.json);\n\n// Step 2: Map and format all articles\nconst formattedArticles = inputArticles.map(article => {\n  const title = article.Title || 'No Title';\n  const text = article.Text || 'No Text';\n  const link = article.Link || 'No Link';\n  const imgUrl = article.ImageURL || 'No Image URL'\n  return `Title: ${title}\\nImageURL: ${imgUrl}\\nText: ${text}\\nLink: ${link}`;\n});\n\nconst formattedOutput = filteredArticles.join('\\n\\n');\n\n// Step 3: Return as a single object\nreturn [\n  {\n    json: {\n      allArticlesFormatted: formattedOutput,\n      articleCount: filteredArticles.length\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4020,
+        480
+      ],
+      "id": "e7c80dd1-d59d-4905-b1fa-c6e69a161ce8",
+      "name": "Code11",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = items[0].json.text\n  .replace(/^```html\\s*/, '')  // remove starting ```html\n  .replace(/```$/, '');        // remove ending ```\n\nreturn [{ json: { cleanedHtml: cleaned } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4580,
+        480
+      ],
+      "id": "6ada0fbd-0040-4b9a-9889-e2f9e4b02cb4",
+      "name": "Code12",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date();\n\nconst options = { year: 'numeric', month: 'long', day: 'numeric' };\nconst formattedDate = today.toLocaleDateString('en-US', options);\n\nreturn [\n  {\n    json: {\n      date: formattedDate // e.g., \"June 26, 2025\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4580,
+        260
+      ],
+      "id": "d3dac57d-b8a6-4765-9504-06defd4b0511",
+      "name": "Code13",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4900,
+        480
+      ],
+      "id": "5e0bfd81-e297-48dd-a34a-5190e07ab35e",
+      "name": "Merge2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const date = items[0].json.date;\nconst htmlContent = items[1].json.cleanedHtml;\nconst html = items[2].json.html;\nreturn [\n  {\n    json: {\n      date,\n      articles: htmlContent,\n      html: html\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5160,
+        480
+      ],
+      "id": "0565dca2-1466-42e2-8984-275037009295",
+      "name": "Code14",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "html": "<!DOCTYPE html>\n<html>\n\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n    <!--[if mso]>\n    <noscript>\n        <xml>\n            <o:OfficeDocumentSettings>\n                <o:PixelsPerInch>96</o:PixelsPerInch>\n            </o:OfficeDocumentSettings>\n        </xml>\n    </noscript>\n    <![endif]-->\n    \n    <style type=\"text/css\">\n        /* Reset and Base Styles */\n        body {\n            margin: 0;\n            padding: 0;\n            background-color: #f5f7fa;\n            font-family: Arial, sans-serif;\n        }\n        \n        /* Layout Styles */\n        .wrapper-table {\n            background-color: #f5f7fa;\n            margin: 0;\n            padding: 20px 0;\n        }\n        \n        .main-container {\n            max-width: 650px;\n            background-color: #ffffff;\n            border-radius: 12px;\n            overflow: hidden;\n            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);\n        }\n        \n        /* Header Styles */\n        .top-date-bar {\n            background-color: #ffffff;\n            padding: 15px 30px;\n            font-size: 16px;\n            color: #4a5568;\n            border-bottom: 1px solid #e9ecef;\n        }\n        \n        .date-weight {\n            font-weight: 500;\n        }\n        \n        .read-online-link {\n            color: #667eea;\n            text-decoration: none;\n            font-weight: 600;\n        }\n        \n        .header-section {\n            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n            background-color: #667eea;\n            color: #ffffff;\n            text-align: center;\n            padding: 40px 30px;\n        }\n        \n        .main-title {\n            margin: 0;\n            font-size: 42px;\n            font-weight: 800;\n            color: #ffffff;\n            letter-spacing: -1px;\n            padding-bottom: 8px;\n        }\n        \n        .subtitle {\n            font-size: 18px;\n            opacity: 0.9;\n            margin: 0;\n            font-weight: 400;\n            color: #ffffff;\n        }\n        \n        /* Article Styles */\n        .article-section {\n            padding: 35px 30px;\n            border-bottom: 1px solid #e9ecef;\n        }\n        \n        .article-section-alt {\n            padding: 35px 30px;\n            background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%);\n            background-color: #f8f9ff;\n        }\n        \n        .icon-container {\n            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n            background-color: #667eea;\n            border-radius: 12px;\n        }\n        \n        .icon-cell {\n            text-align: center;\n            vertical-align: middle;\n            font-size: 24px;\n            color: white;\n            width: 50px;\n            height: 50px;\n        }\n        \n        .article-title {\n            font-weight: 700;\n            color: #1a202c;\n            font-size: 24px;\n            line-height: 1.3;\n            margin: 0 0 20px 0;\n        }\n        \n        .meta-badges {\n            margin-bottom: 20px;\n        }\n        \n        .badge {\n            background: #e2e8f0;\n            color: #4a5568;\n            padding: 4px 12px;\n            border-radius: 20px;\n            font-weight: 500;\n            font-size: 12px;\n            margin-right: 8px;\n        }\n        \n        .article-image {\n            margin: 25px 0;\n            border-radius: 12px;\n            overflow: hidden;\n        }\n        \n        .article-image img {\n            max-width: 100%;\n            height: auto;\n            display: block;\n            width: 100%;\n        }\n        \n        .article-content {\n            font-size: 16px;\n            color: #4a5568;\n            margin-bottom: 25px;\n        }\n        \n        .article-paragraph {\n            margin-bottom: 20px;\n            font-weight: 400;\n            line-height: 1.6;\n        }\n        \n        .key-points {\n            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);\n            background-color: #f7fafc;\n            border-left: 4px solid #667eea;\n            padding: 20px;\n            border-radius: 0 8px 8px 0;\n            margin: 20px 0;\n        }\n        \n        .key-points-title {\n            color: #2d3748;\n            font-size: 16px;\n            font-weight: 600;\n            margin: 0 0 15px 0;\n        }\n        \n        .key-points-list {\n            list-style: none;\n            padding: 0;\n            margin: 0;\n        }\n        \n        .key-point-item {\n            margin-bottom: 12px;\n            padding-left: 25px;\n            position: relative;\n            color: #4a5568;\n            font-size: 15px;\n            line-height: 1.5;\n        }\n        \n        .key-point-item:last-child {\n            margin-bottom: 0;\n        }\n        \n        .key-point-arrow {\n            position: absolute;\n            left: 0;\n            color: #667eea;\n            font-size: 12px;\n        }\n        \n        .read-more-button {\n            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);\n            background-color: #667eea;\n            border-radius: 8px;\n            padding: 12px 24px;\n        }\n        \n        .read-more-link {\n            color: #ffffff !important;\n            text-decoration: none;\n            font-weight: 600;\n            font-size: 14px;\n            display: block;\n        }\n        \n        /* Subscribe Section */\n        .subscribe-section {\n            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);\n            background-color: #4facfe;\n            padding: 50px 30px;\n            text-align: center;\n            color: white;\n        }\n        \n        .newsletter-badge {\n            background: rgba(255, 255, 255, 0.2);\n            color: white;\n            padding: 8px 20px;\n            border-radius: 25px;\n            font-size: 14px;\n            font-weight: 700;\n            display: inline-block;\n            margin-bottom: 20px;\n            border: 2px solid rgba(255, 255, 255, 0.3);\n        }\n        \n        .subscribe-title {\n            font-size: 36px;\n            font-weight: 800;\n            margin: 0 0 15px 0;\n            color: white;\n        }\n        \n        .subscribe-description {\n            font-size: 18px;\n            margin: 0 0 30px 0;\n            opacity: 0.95;\n            color: white;\n        }\n        \n        .subscribe-button {\n            background: #2d3748;\n            border-radius: 12px;\n            padding: 18px 20px;\n            text-align: center;\n        }\n        \n        .subscribe-link {\n            color: #ffffff !important;\n            text-decoration: none;\n            font-size: 16px;\n            font-weight: 700;\n            display: block;\n            width: 100%;\n        }\n        \n        /* Footer Styles */\n        .footer-section {\n            background: #1a202c;\n            color: #e2e8f0;\n            padding: 40px 30px 30px;\n        }\n        \n        .footer-title {\n            color: white;\n            font-size: 24px;\n            font-weight: 700;\n            margin: 0 0 10px 0;\n        }\n        \n        .footer-description {\n            color: #a0aec0;\n            font-size: 14px;\n            line-height: 1.5;\n            margin: 0 0 20px 0;\n        }\n        \n        .social-icon-container {\n            background: #2d3748;\n            border-radius: 10px;\n        }\n        \n        .social-icon-cell {\n            text-align: center;\n            vertical-align: middle;\n            width: 40px;\n            height: 40px;\n        }\n        \n        .social-icon-link {\n            text-decoration: none;\n            color: #e2e8f0;\n            font-size: 18px;\n            display: block;\n            width: 100%;\n            height: 100%;\n            line-height: 40px;\n        }\n        \n        .footer-bottom {\n            text-align: center;\n            padding-top: 25px;\n            border-top: 1px solid #2d3748;\n            margin-top: 30px;\n        }\n        \n        .footer-copyright {\n            color: #718096;\n            font-size: 14px;\n            margin: 0 0 10px 0;\n        }\n        \n        .footer-unsubscribe {\n            color: #718096;\n            font-size: 14px;\n            margin: 0;\n        }\n        \n        .unsubscribe-link {\n            color: #4facfe;\n            text-decoration: none;\n        }\n    </style>\n</head>\n\n<body>\n    <!-- Wrapper Table -->\n    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" class=\"wrapper-table\">\n        <tr>\n            <td align=\"center\" style=\"padding: 0;\">\n                <!-- Main Container -->\n                <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"650\" class=\"main-container\">\n                    \n                    <!-- Top Date Bar -->\n                    <tr>\n                        <td class=\"top-date-bar\">\n                            <span class=\"date-weight\" id=\"currentDate\">{{ $json.date }}</span>\n                        </td>\n                    </tr>\n\n                    <!-- Header -->\n                    <tr>\n                        <td class=\"header-section\">\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td align=\"center\">\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                                            <tr>\n                                                <td align=\"center\">\n                                                    <h1 class=\"main-title\">\n                                                        Cadenic AI\n                                                    </h1>\n                                                </td>\n                                            </tr>\n                                            <tr>\n                                                <td align=\"center\">\n                                                    <div class=\"subtitle\">Your Daily AI Intelligence Brief</div>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                        </td>\n                    </tr>\n                    <!-- Articles -->\n                    {{ $json.articles }}\n                    \n                    <!-- Other content -->\n                    {{ $json.html }}\n                  \n                    <!-- Subscribe Section -->\n                    <tr>\n                        <td class=\"subscribe-section\">\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td align=\"center\">\n                                        <div class=\"newsletter-badge\">\n                                            ✨ 100% FREE NEWSLETTER\n                                        </div>\n                                        <h3 class=\"subscribe-title\">Subscribe to Cadenic AI</h3>\n                                        <p class=\"subscribe-description\">Stay ahead with daily AI insights delivered straight to your inbox</p>\n                                        \n                                        <!-- Subscribe Button -->\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" align=\"center\" style=\"max-width: 400px;\">\n                                            <tr>\n                                                <td>\n                                                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                                        <tr>\n                                                            <td class=\"subscribe-button\">\n                                                                <a href=\"https://forms.gle/mHQ3Uee9EradHB9k6\" target=\"_blank\" class=\"subscribe-link\">\n                                                                    Subscribe Now\n                                                                </a>\n                                                            </td>\n                                                        </tr>\n                                                    </table>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n                        </td>\n                    </tr>\n\n                    <!-- Footer -->\n                    <tr>\n                        <td class=\"footer-section\">\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td style=\"vertical-align: top; padding-right: 30px;\">\n                                        <h4 class=\"footer-title\">Cadenic AI</h4>\n                                        <p class=\"footer-description\">Cutting-edge AI news, insights, and analysis for professionals, researchers, and enthusiasts. Stay informed about the latest developments shaping the future of artificial intelligence.</p>\n                                        \n                                        <!-- Fixed Social Icons using table-based approach -->\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\">\n                                            <tr>\n                                                <td style=\"padding-right: 12px;\">\n                                                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"40\" height=\"40\" class=\"social-icon-container\">\n                                                        <tr>\n                                                            <td align=\"center\" valign=\"middle\" class=\"social-icon-cell\">\n                                                                <a href=\"#\" class=\"social-icon-link\">𝕏</a>\n                                                            </td>\n                                                        </tr>\n                                                    </table>\n                                                </td>\n                                                <td style=\"padding-right: 12px;\">\n                                                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"40\" height=\"40\" class=\"social-icon-container\">\n                                                        <tr>\n                                                            <td align=\"center\" valign=\"middle\" class=\"social-icon-cell\">\n                                                                <a href=\"#\" class=\"social-icon-link\">📷</a>\n                                                            </td>\n                                                        </tr>\n                                                    </table>\n                                                </td>\n                                                <td style=\"padding-right: 12px;\">\n                                                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"40\" height=\"40\" class=\"social-icon-container\">\n                                                        <tr>\n                                                            <td align=\"center\" valign=\"middle\" class=\"social-icon-cell\">\n                                                                <a href=\"#\" class=\"social-icon-link\">💼</a>\n                                                            </td>\n                                                        </tr>\n                                                    </table>\n                                                </td>\n                                                <td>\n                                                    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"40\" height=\"40\" class=\"social-icon-container\">\n                                                        <tr>\n                                                            <td align=\"center\" valign=\"middle\" class=\"social-icon-cell\">\n                                                                <a href=\"#\" class=\"social-icon-link\">🎧</a>\n                                                            </td>\n                                                        </tr>\n                                                    </table>\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                </tr>\n                            </table>\n\n                            <!-- Footer Bottom -->\n                            <div class=\"footer-bottom\">\n                                <p class=\"footer-copyright\">© 2025 Cadenic AI. All rights reserved.</p>\n                                <p class=\"footer-unsubscribe\">Update your email preferences or <a href=\"#\" class=\"unsubscribe-link\">unsubscribe here</a></p>\n                            </div>\n                        </td>\n                    </tr>\n                </table>\n            </td>\n        </tr>\n    </table>\n</body>\n</html>"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        5460,
+        480
+      ],
+      "id": "a3c3f675-72f2-47b7-9e2b-c40f45fbbea9",
+      "name": "HTML2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        480
+      ],
+      "id": "a0930e8e-95bc-4084-99a2-a323dbd35a42",
+      "name": "Wait1",
+      "webhookId": "73a5c3c6-984d-42ae-aaa5-024aef6b8956",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are analyzing an email's HTML body. Your task is to extract curated AI sections and their list items. These are structured segments such as tool updates, job listings, and news summaries.\n\nFocus only on these known section headers (case-insensitive match):\n- \"Trending AI Tools\"\n- \"AI Job Opportunities\"\n- \"Everything Else in AI Today\"\n\nEach section consists of:\n- A section heading (`<h3>` tag) containing an emoji and a link.\n- One or more items beneath that heading (inside `<p>` tags, often within `<td>` rows).\n\nFor each **matched section**, extract:\n1. The **section title** (e.g., \"Trending AI Tools\")\n2. All items under it until the next `<h3>` appears.\n   - Each item must include:\n     - **Title**: The main bolded entity or leading text (company name, product, etc.)\n     - **Link**: The closest `<a href=\"...\">` within that item's block (same `<p>` or immediate wrapper).\n     - **Description** (optional but include if present): A short text after the title/link summarizing the item.\n\n⚠️ Strict Rules:\n- Do not fabricate data.\n- Only include sections if they're **present** in the HTML.\n- Extract **real URLs** — exclude tracking scripts or partial links.\n- Skip sections not listed above.\n\n🎯 Output Format:\n```json\n{\n  \"sections\": [\n    {\n      \"section\": \"Trending AI Tools\",\n      \"items\": [\n        {\n          \"title\": \"[Tool Name]\",\n          \"link\": \"https://example.com/tool-link\",\n          \"description\": \"[Short summary of what it does]\"\n        }\n      ]\n    },\n    {\n      \"section\": \"AI Job Opportunities\",\n      \"items\": [\n        {\n          \"title\": \"[Company or Role]\",\n          \"link\": \"https://example.com/job-link\",\n          \"description\": \"[Short description if available]\"\n        }\n      ]\n    },\n    {\n      \"section\": \"Everything Else in AI Today\",\n      \"items\": [\n        {\n          \"title\": \"[Headline or Entity]\",\n          \"link\": \"https://example.com/article-link\",\n          \"description\": \"[Summary of the update]\"\n        }\n      ]\n    }\n  ]\n}\n\nhere is the email body HTML:\n\n{{ $json.Content }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a helpful assistant able to separate news articles related to AI from email."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2,
+      "position": [
+        720,
+        -40
+      ],
+      "id": "0cb4c321-3865-4385-9ac3-a5f1aaf8209b",
+      "name": "AI Agent2",
+      "retryOnFail": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        680,
+        260
+      ],
+      "id": "66081579-7b24-4063-a5e8-75b5c9b1851a",
+      "name": "OpenAI Chat Model3",
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_OPENAI_API_ID>",
+          "name": "<YOUR_OPENAI_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"sections\": [\n    {\n      \"section\": \"Trending AI Tools\",\n      \"items\": [\n        {\n          \"title\": \"Title\",\n          \"link\": \"https://...\",\n          \"description\": \"Description Text\"\n        }\n      ]\n    },\n    {\n      \"section\": \"AI Job Opportunities\",\n      \"items\": [\n        {\n          \"title\": \"Title\",\n          \"link\": \"https://...\",\n          \"description\": \"Description Text\"\n        }\n      ]\n    },\n    {\n      \"section\": \"Everything Else in AI Today\",\n      \"items\": [\n        {\n          \"title\": \"Title\",\n          \"link\": \"https://...\",\n          \"description\": \"Description Text\"\n        }\n      ]\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        260
+      ],
+      "id": "d5db825f-aad1-4caa-a0ff-4db111bf62de",
+      "name": "Structured Output Parser2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// LLM output is in $json.output\nconst data = $json.output;\n\n// Ensure \"articles\" array exists\nconst articles = Array.isArray(data.articles) ? data.articles : [];\n\nreturn articles.map(article => ({ json: article }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        600
+      ],
+      "id": "2bfa343b-6a79-40f1-9e63-9f5ef4ec3cbd",
+      "name": "Code3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1380,
+        -60
+      ],
+      "id": "94c224cc-09c5-44b1-88cd-5811afc92fd8",
+      "name": "Merge3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const fullLinks = items[0].json.links;  // Input 1: array of complete links\nconst structuredData = items[1].json.output;  // Input 2: structured data with short/incomplete links\n\n// Go through each section and each item inside\nfor (const section of structuredData.sections) {\n  for (const item of section.items) {\n    const originalLink = item.link;\n\n    // Extract the last unique path segment to match on\n    const identifier = originalLink.split('/').pop();\n\n    // Match full link that ends with the same identifier\n    const match = fullLinks.find(full =>\n      full.includes(identifier)\n    );\n\n    // Replace with full link if found\n    if (match) {\n      item.link = match;\n    }\n  }\n}\n\nreturn [{ json: structuredData }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        -60
+      ],
+      "id": "8827b2b2-49b7-41df-9ce7-f2afd452c94e",
+      "name": "Code16",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a smart html generating assistant. \nyou are given a list of trending tools in AI. for all items given in the list you have to generate the html as given to you.\n\nAlways follow the layout and styling given to you in sample.\n\nEach item object includes:\n\n- \"itle\": The article headline  \n- \"link\": Original article URL\n- \"description\": Plain summary or content  \n\n---\n\n- Choose a **suitable emoji icon** that best symbolizes the article’s category  \n  (e.g., 🤖 for AI, 🧬 for biotech, 📈 for finance, 🧠 for neuroscience, 🏥 for healthcare, etc.).\n___\n\n<div style=\"background: #ffffff; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);\">\n  <h3 style=\"margin: 0 0 8px 0; font-size: 18px; font-weight: 600; color: #1a202c;\">\n    <a href={link} style=\"color: #667eea; text-decoration: none; font-weight: 600;\">{title}</a>\n  </h3>\n  <p style=\"margin: 0; color: #4a5568; font-size: 15px; line-height: 1.5;\">{description}</p>\n</div>\n\n\n\n\"Always Return a complete HTML card for item present in link using the formatted content.\"\n\nNote: \"ONLY RETURN THE HTML, NO NEED TO RETURN ANY EXPLANATORY TEXT OR NOTE\"\n\nHere is the list:\n{{ $json.tools }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2680,
+        -480
+      ],
+      "id": "b5216b4c-1474-4e7d-85d9-b736e1506f91",
+      "name": "Basic LLM Chain4",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2500,
+        320
+      ],
+      "id": "7711f23c-4949-40d3-8d54-942757163433",
+      "name": "OpenAI Chat Model4",
+      "credentials": {
+        "openAiApi": {
+          "id": "<YOUR_OPENAI_API_ID>",
+          "name": "<YOUR_OPENAI_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const sectionName = items[0].json.section;\nconst tools = items[0].json.items;\n\n// Convert tools into a bullet list\nconst formattedTools = tools.map(tool => \n  `- **${tool.title}**: ${tool.description}  \n  Link: ${tool.link}`\n).join('\\n\\n');\n\nreturn [\n  {\n    json: {\n      section: sectionName,\n      tools: formattedTools\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        -460
+      ],
+      "id": "ba8574d0-bfc8-4e68-a65d-0ab4bf0fefa1",
+      "name": "Code17",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract sections from input\nconst sections = items[0].json.sections;\n\n// Filter out nulls (as shown in your screenshot)\nconst filteredSections = sections.filter(section => section !== null);\n\n// Return each section as a separate item\nreturn filteredSections.map(section => ({\n  json: {\n    section: section.section,\n    items: section.items\n  }\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        -60
+      ],
+      "id": "849c0aa4-2c48-4309-bd50-b157da48f29d",
+      "name": "Code19",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// `items` is the input data\nconst sections = items;  // This assumes each input item is a section\n\nreturn [sections[0]];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        -460
+      ],
+      "id": "8e2ae406-46ff-4685-b128-6044ed7a2cfe",
+      "name": "Code20",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// `items` is the input data\nconst sections = items;  // This assumes each input item is a section\n\nreturn [sections[1]];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        -220
+      ],
+      "id": "4ed84870-527d-4d9d-ab0a-6958927f12d1",
+      "name": "Code21",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const sectionName = items[0].json.section;\nconst tools = items[0].json.items;\n\n// Convert tools into a bullet list\nconst formattedTools = tools.map(tool => \n  `- **${tool.title}**: ${tool.description}  \n  Link: ${tool.link}`\n).join('\\n\\n');\n\nreturn [\n  {\n    json: {\n      section: sectionName,\n      tools: formattedTools\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        -220
+      ],
+      "id": "9a2689e8-8375-4bf7-b39b-9954092a1924",
+      "name": "Code18",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// `items` is the input data\nconst sections = items;  // This assumes each input item is a section\n\nreturn [sections[2]];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        60
+      ],
+      "id": "1eccf047-2d6f-4ffa-95bc-5685b348d94a",
+      "name": "Code22",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const sectionName = items[0].json.section;\nconst tools = items[0].json.items;\n\n// Convert tools into a bullet list\nconst formattedTools = tools.map(tool => \n  `- **${tool.title}**: ${tool.description}  \n  Link: ${tool.link}`\n).join('\\n\\n');\n\nreturn [\n  {\n    json: {\n      section: sectionName,\n      tools: formattedTools\n    }\n  }\n];\n\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2380,
+        60
+      ],
+      "id": "8633c52c-e4d4-4575-baf9-e1831915724e",
+      "name": "Code23",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a smart html generating assistant. \nyou are given a list of recent jobs in AI. for all items given in the list you have to generate the html as given to you.\n\nAlways follow the layout and styling given to you in sample.\n\nEach item object includes:\n\n- \"itle\": The article headline  \n- \"link\": Original article URL\n- \"description\": Plain summary or content  \n\n___\n- Choose a **suitable emoji icon** that best symbolizes the article’s category  \n  (e.g., 🤖 for AI, 🧬 for biotech, 📈 for finance, 🧠 for neuroscience, 🏥 for healthcare, etc.).\n___\n\n<div style=\"background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%); background-color: #f7fafc; border-left: 4px solid #667eea; padding: 20px; border-radius: 0 8px 8px 0; margin-bottom: 15px;\">\n  <h3 style=\"margin: 0 0 8px 0; font-size: 18px; font-weight: 600; color: #1a202c;\">\n    <a href={Link} style=\"color: #667eea; text-decoration: none; font-weight: 600;\">{title}</a>\n  </h3>\n  <p style=\"margin: 0; color: #4a5568; font-size: 15px; line-height: 1.5;\">{description}\n  </p>\n</div>\n\n\n\n\"Always Return a complete HTML card for item present in link using the formatted content.\"\n\nNote: \"ONLY RETURN THE HTML, NO NEED TO RETURN ANY EXPLANATORY TEXT OR NOTE\"\n\nHere is the list:\n{{ $json.tools }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2700,
+        -240
+      ],
+      "id": "cb66a5d6-f5d2-4f2c-8098-87c13ed1c251",
+      "name": "Basic LLM Chain5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a smart html generating assistant. \nyou are given a list of trending news in AI. for all items given in the list you have to generate the html as given to you.\n\nAlways follow the layout and styling given to you in sample.\n\nEach item object includes:\n\n- \"itle\": The article headline  \n- \"link\": Original article URL\n- \"description\": Plain summary or content  \n\n---\n- Choose a **suitable emoji icon** that best symbolizes the article’s category  \n  (e.g., 🤖 for AI, 🧬 for biotech, 📈 for finance, 🧠 for neuroscience, 🏥 for healthcare, etc.).\n---\n\n<div style=\"background: #ffffff; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); border-left: 4px solid #4facfe;\">\n  <h3 style=\"margin: 0 0 12px 0; font-size: 18px; font-weight: 600; color: #1a202c;\">\n    <a href={Link} style=\"color: #667eea; text-decoration: none; font-weight: 600;\">{title}</a>\n  </h3>\n  <p style=\"margin: 0; color: #4a5568; font-size: 15px; line-height: 1.6;\">{description}</p>\n</div>\n\n\n\"Always Return a complete HTML card for item present in link using the formatted content.\"\n\nNote: \"ONLY RETURN THE HTML, NO NEED TO RETURN ANY EXPLANATORY TEXT OR NOTE\"\n\nHere is the list:\n{{ $json.tools }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2680,
+        40
+      ],
+      "id": "9e46cf1e-148b-4b55-84b6-85fe503fb1d8",
+      "name": "Basic LLM Chain7",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4300,
+        -220
+      ],
+      "id": "7d46404e-74ed-4c55-af0d-ecb05f5b7469",
+      "name": "Merge4",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "html": "                    \n                    <!-- Everything Else in AI Today Section -->\n                    <tr>\n                        <td\n                            style=\"padding: 35px 30px; background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%); background-color: #f8f9ff;\">\n                            <!-- Section Header -->\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td width=\"50\" style=\"vertical-align: top; padding-right: 20px;\">\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"50\" height=\"50\"\n                                            style=\"background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-color: #667eea; border-radius: 12px;\">\n                                            <tr>\n                                                <td align=\"center\" valign=\"middle\"\n                                                    style=\"text-align: center; vertical-align: middle; font-size: 24px; color: white; width: 50px; height: 50px;\">\n                                                    📰\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                    <td style=\"vertical-align: top;\">\n                                        <h2\n                                            style=\"font-weight: 700; color: #1a202c; font-size: 24px; line-height: 1.3; margin: 0 0 20px 0;\">\n                                            Everything Else in AI Today</h2>\n                                    </td>\n                                </tr>\n                            </table>\n\n                            <!-- News List -->\n                            <div style=\"margin-top: 25px;\">\n                               {{ $json.cleanedHtml }}\n                            </div>\n                        </td>\n                    </tr>\n"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        40
+      ],
+      "id": "239f12c0-45a8-4735-95ec-e346cfa534d7",
+      "name": "HTML3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "html": "<!-- Trending AI Tools Section -->\n                    <tr>\n                        <td\n                            style=\"padding: 35px 30px; background: linear-gradient(135deg, #f8f9ff 0%, #f0f4ff 100%); background-color: #f8f9ff;\">\n                            <!-- Section Header -->\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td width=\"50\" style=\"vertical-align: top; padding-right: 20px;\">\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"50\" height=\"50\"\n                                            style=\"background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-color: #667eea; border-radius: 12px;\">\n                                            <tr>\n                                                <td align=\"center\" valign=\"middle\"\n                                                    style=\"text-align: center; vertical-align: middle; font-size: 24px; color: white; width: 50px; height: 50px;\">\n                                                    🚀\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                    <td style=\"vertical-align: top;\">\n                                        <h2\n                                            style=\"font-weight: 700; color: #1a202c; font-size: 24px; line-height: 1.3; margin: 0 0 20px 0;\">\n                                            Trending AI Tools</h2>\n                                    </td>\n                                </tr>\n                            </table>\n\n                            <!-- Tools List -->\n                            <div style=\"margin-top: 25px;\">\n                                <!-- Tool 1 -->\n                                {{ $json.cleanedHtml }}\n                            </div>\n                        </td>\n                    </tr>\n"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        -480
+      ],
+      "id": "3c02fd48-0811-4dd6-ae66-5388b023958a",
+      "name": "HTML4",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = items[0].json.text\n  .replace(/^```html\\s*/, '')  // remove starting ```html\n  .replace(/```$/, '');        // remove ending ```\n\nreturn [{ json: { cleanedHtml: cleaned } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        -480
+      ],
+      "id": "ef9b3e08-5b92-4179-bf13-a591ff2781ac",
+      "name": "Code24",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = items[0].json.text\n  .replace(/^```html\\s*/, '')  // remove starting ```html\n  .replace(/```$/, '');        // remove ending ```\n\nreturn [{ json: { cleanedHtml: cleaned } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        -240
+      ],
+      "id": "61669eb1-dd42-4dbe-b1d2-7304371acff4",
+      "name": "Code25",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "html": "<!-- AI Job Opportunities Section -->\n                    <tr>\n                        <td style=\"padding: 35px 30px; border-bottom: 1px solid #e9ecef;\">\n                            <!-- Section Header -->\n                            <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\">\n                                <tr>\n                                    <td width=\"50\" style=\"vertical-align: top; padding-right: 20px;\">\n                                        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"50\" height=\"50\"\n                                            style=\"background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); background-color: #667eea; border-radius: 12px;\">\n                                            <tr>\n                                                <td align=\"center\" valign=\"middle\"\n                                                    style=\"text-align: center; vertical-align: middle; font-size: 24px; color: white; width: 50px; height: 50px;\">\n                                                    💼\n                                                </td>\n                                            </tr>\n                                        </table>\n                                    </td>\n                                    <td style=\"vertical-align: top;\">\n                                        <h2\n                                            style=\"font-weight: 700; color: #1a202c; font-size: 24px; line-height: 1.3; margin: 0 0 20px 0;\">\n                                            AI Job Opportunities</h2>\n                                    </td>\n                                </tr>\n                            </table>\n\n                            <!-- Jobs List -->\n                            <div style=\"margin-top: 25px;\">\n                                {{ $json.cleanedHtml }}\n                            </div>\n                        </td>\n                    </tr>\n\n                    "
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        -240
+      ],
+      "id": "e219156f-c595-4a41-8dc5-b6eb4c9237f0",
+      "name": "HTML5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = items[0].json.text\n  .replace(/^```html\\s*/, '')  // remove starting ```html\n  .replace(/```$/, '');        // remove ending ```\n\nreturn [{ json: { cleanedHtml: cleaned } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3140,
+        40
+      ],
+      "id": "30871009-2fad-472c-b151-e1144f062b64",
+      "name": "Code26",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "let combinedHtml = '';\n\n// Loop through all items and append each HTML\nfor (const item of items) {\n  combinedHtml += item.json.html + '\\n\\n';\n}\n\n// Return as a single item\nreturn [\n  {\n    json: {\n      html: combinedHtml\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4360,
+        700
+      ],
+      "id": "326a8a74-1216-472e-9eac-5177a0629315",
+      "name": "Code27",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "fromEmail": "news@daily.cadenic.ai",
+        "toEmail": "={{ $json.email }}",
+        "subject": "AI Newsletter | Cadenic-AI",
+        "text": "=",
+        "html": "={{ $json.html }}"
+      },
+      "type": "n8n-nodes-base.mailgun",
+      "typeVersion": 1,
+      "position": [
+        6520,
+        780
+      ],
+      "id": "64b1160a-e9ac-4889-a025-6fdb10ea3343",
+      "name": "Mailgun1",
+      "retryOnFail": true,
+      "credentials": {
+        "mailgunApi": {
+          "id": "<YOUR_MAILGUN_API_ID>",
+          "name": "<YOUR_MAILGUN_API_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1HPKjStIUjmY6BqKXImeDr0MNzr2HCIU72XMpIKve34w/edit?usp=sharing",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Form responses",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -60,
+        780
+      ],
+      "id": "15b4494c-d953-49dd-b22d-1e84d47ce54f",
+      "name": "Google Sheets",
+      "retryOnFail": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "<YOUR_GOOGLESHEETS_OAUTH2_ID>",
+          "name": "<YOUR_GOOGLESHEETS_ACCOUNT_NAME>"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  return {\n    json: {\n      email: item.json.Email\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5180,
+        800
+      ],
+      "id": "3b086038-7fd6-40f4-a4f4-52d97319af8f",
+      "name": "Code28",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        6200,
+        720
+      ],
+      "id": "1a28d822-3501-4e8f-904c-eefbfa508bb3",
+      "name": "Loop Over Items1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 0.2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        6720,
+        860
+      ],
+      "id": "bc02fdc0-10ff-415b-9db7-1399fc03ea71",
+      "name": "Wait2",
+      "webhookId": "10110a38-87a7-4961-8486-4bfc5e88a626",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        5720,
+        640
+      ],
+      "id": "40be72c4-b8f2-45bc-a8fc-bd8467fb2417",
+      "name": "Merge5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// First item contains the HTML\nconst htmlContent = items[0].json.html;\n\n// Remaining items contain emails\nconst emailItems = items.slice(1);\n\n// Create a new array where each email gets paired with the same HTML\nconst result = emailItems.map(item => {\n  return {\n    json: {\n      email: item.json.email,\n      html: htmlContent\n    }\n  };\n});\n\nreturn result;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5960,
+        640
+      ],
+      "id": "2f96c94b-2df5-455e-80ad-6f605eae8e40",
+      "name": "Code29",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        960
+      ],
+      "id": "dc11467d-9aae-4676-b13e-427b092ae1b3",
+      "name": "Wait3",
+      "webhookId": "c713d956-a365-4fb0-9fcc-071e4bea7bca"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain2",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields7": {
+      "main": [
+        [
+          {
+            "node": "Code6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code6": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields11",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields4": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FireCrawl": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields10",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Code10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields10": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields11": {
+      "main": [
+        [
+          {
+            "node": "Code8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields12": {
+      "main": [
+        [
+          {
+            "node": "Code7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code7": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain2": {
+      "main": [
+        [
+          {
+            "node": "Code5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code5": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields13",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields13": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code8": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain3": {
+      "main": [
+        [
+          {
+            "node": "Code12",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code13",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code10": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code11": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code12": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Code14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code13": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code14": {
+      "main": [
+        [
+          {
+            "node": "HTML2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML2": {
+      "main": [
+        [
+          {
+            "node": "Merge5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Code11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser2": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code3": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge3": {
+      "main": [
+        [
+          {
+            "node": "Code16",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code16": {
+      "main": [
+        [
+          {
+            "node": "Code19",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain4",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain5",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Basic LLM Chain7",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code17": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code19": {
+      "main": [
+        [
+          {
+            "node": "Code20",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code21",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code22",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code20": {
+      "main": [
+        [
+          {
+            "node": "Code17",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code21": {
+      "main": [
+        [
+          {
+            "node": "Code18",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code22": {
+      "main": [
+        [
+          {
+            "node": "Code23",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code23": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code18": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain5": {
+      "main": [
+        [
+          {
+            "node": "Code25",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain4": {
+      "main": [
+        [
+          {
+            "node": "Code24",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain7": {
+      "main": [
+        [
+          {
+            "node": "Code26",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge4": {
+      "main": [
+        [
+          {
+            "node": "Code27",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML4": {
+      "main": [
+        [
+          {
+            "node": "Merge4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code24": {
+      "main": [
+        [
+          {
+            "node": "HTML4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code25": {
+      "main": [
+        [
+          {
+            "node": "HTML5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code26": {
+      "main": [
+        [
+          {
+            "node": "HTML3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML5": {
+      "main": [
+        [
+          {
+            "node": "Merge4",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTML3": {
+      "main": [
+        [
+          {
+            "node": "Merge4",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Code27": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Code28",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code28": {
+      "main": [
+        [
+          {
+            "node": "Merge5",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Mailgun1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mailgun1": {
+      "main": [
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge5": {
+      "main": [
+        [
+          {
+            "node": "Code29",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code29": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "FireCrawl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bf941473-6d52-44fa-9269-1bb3607f5b8d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "9e63d9817c07736bf3e7ced588de13aadf8087534dd60ac7a010e3c6323d0a2f"
+  },
+  "id": "hwBRozWeZJfJ8i8Y",
+  "tags": []
+}

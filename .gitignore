@@ -1,0 +1,18 @@
+# Node/n8n typical ignores
+node_modules/
+.env
+.env.*
+.DS_Store
+*.log
+*.sqlite
+*.sqlite-journal
+# n8n credential and config files
+.n8n/
+# VSCode
+.vscode/
+# OS
+Thumbs.db
+# Ignore API key and credential files
+*.key
+*.pem
+*.p12
